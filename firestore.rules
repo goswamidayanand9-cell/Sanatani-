@@ -1,0 +1,127 @@
+rules_version = '2';
+service cloudfirestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net - Catch-all default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Pure Helper Functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Ensure the email is verified through a trusted Social or Email Identity provider
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Authoritative Identity matching
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // Path Variable Poisoning Guard
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Schema Validation Helpers to completely prevent Update-Gaps and shadow fields
+    function isValidUserProfilePrivate(data) {
+      return data.keys().hasAll(['email', 'displayName', 'photoURL', 'authProvider', 'userId'])
+        && data.keys().size() == 5
+        && data.email is string && data.email.size() <= 120
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.authProvider is string && data.authProvider.size() <= 50
+        && data.userId == request.auth.uid;
+    }
+
+    function isValidUserProfilePublic(data) {
+      return data.keys().hasAll(['streakCount', 'totalPoints', 'completedMalas', 'currentBeads', 'userId', 'updatedAt'])
+        && data.keys().size() == 6
+        && data.streakCount is int && data.streakCount >= 0
+        && data.totalPoints is int && data.totalPoints >= 0
+        && data.completedMalas is int && data.completedMalas >= 0
+        && data.currentBeads is int && data.currentBeads >= 0 && data.currentBeads <= 108
+        && data.userId == request.auth.uid
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSadhanaItem(data) {
+      return data.keys().hasAll(['id', 'name', 'category', 'progress', 'target', 'unit', 'completed', 'userId', 'updatedAt'])
+        && data.keys().size() == 9
+        && data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() <= 120
+        && (data.category == 'Dhyana' || data.category == 'Japa' || data.category == 'Svadhyaya' || data.category == 'Seva' || data.category == 'Prarthana')
+        && data.progress is int && data.progress >= 0
+        && data.target is int && data.target > 0
+        && data.unit is string && data.unit.size() <= 50
+        && data.completed is bool
+        && data.userId == request.auth.uid
+        && data.updatedAt == request.time;
+    }
+
+    function isValidJapaHistoryLog(data) {
+      return data.keys().hasAll(['date', 'mantra', 'rounds', 'userId', 'createdAt'])
+        && data.keys().size() == 5
+        && data.date is string && data.date.size() <= 100
+        && data.mantra is string && data.mantra.size() <= 100
+        && data.rounds is int && data.rounds >= 1
+        && data.userId == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidSadhanaHistoryLog(data) {
+      return data.keys().hasAll(['date', 'percentage', 'completedCount', 'totalCount', 'userId', 'updatedAt'])
+        && data.keys().size() == 6
+        && data.date is string && data.date.size() <= 128
+        && data.percentage is int && data.percentage >= 0 && data.percentage <= 100
+        && data.completedCount is int && data.completedCount >= 0
+        && data.totalCount is int && data.totalCount >= 0
+        && data.userId == request.auth.uid
+        && data.updatedAt == request.time;
+    }
+
+    // 3. Collection Rules with Split Collection Pattern for PII security
+
+    // Private PII user info (google, microsoft, facebook, twitter metadata)
+    match /users/{userId}/private/{docId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && docId == 'info' && isValidUserProfilePrivate(request.resource.data);
+      allow update: if isOwner(userId) && docId == 'info' && isValidUserProfilePrivate(request.resource.data) && request.resource.data.userId == resource.data.userId;
+    }
+
+    // Public Sadhana performance, streak counters, and beads
+    match /users/{userId}/public/{docId} {
+      allow get: if isSignedIn();
+      allow create: if isOwner(userId) && docId == 'stats' && isValidUserProfilePublic(request.resource.data);
+      allow update: if isOwner(userId) && docId == 'stats' && isValidUserProfilePublic(request.resource.data) && request.resource.data.userId == resource.data.userId;
+    }
+
+    // Custom daily spiritual items sub-collection
+    match /users/{userId}/sadhana/{sadhanaId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(sadhanaId) && isValidSadhanaItem(request.resource.data);
+      allow update: if isOwner(userId) && isValidId(sadhanaId) && isValidSadhanaItem(request.resource.data) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isOwner(userId) && isValidId(sadhanaId);
+    }
+
+    // Full 108 counts history sub-collection
+    match /users/{userId}/japaHistory/{logId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(logId) && isValidJapaHistoryLog(request.resource.data);
+      allow update: if isOwner(userId) && isValidId(logId) && isValidJapaHistoryLog(request.resource.data) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+
+    // Daily sadhana completion percentage logs over time
+    match /users/{userId}/sadhanaHistory/{dateStr} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(dateStr) && isValidSadhanaHistoryLog(request.resource.data);
+      allow update: if isOwner(userId) && isValidId(dateStr) && isValidSadhanaHistoryLog(request.resource.data) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isOwner(userId) && isValidId(dateStr);
+    }
+  }
+}

@@ -1,0 +1,225 @@
+{
+  "entities": {
+    "UserProfilePrivate": {
+      "title": "UserProfilePrivate",
+      "description": "Private PII information of the user, secured via split collection pattern.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The user's verified registration email address"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "The screen name of the user"
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Avatar image link"
+        },
+        "authProvider": {
+          "type": "string",
+          "description": "Source authentication provider: google, microsoft, facebook, twitter"
+        },
+        "userId": {
+          "type": "string",
+          "description": "User UID matching auth.uid"
+        }
+      },
+      "required": [
+        "email",
+        "userId"
+      ]
+    },
+    "UserProfilePublic": {
+      "title": "UserProfilePublic",
+      "description": "Public spiritual stats tracking the user's progress and streak.",
+      "type": "object",
+      "properties": {
+        "streakCount": {
+          "type": "integer",
+          "description": "Active consecutive days meditation streak"
+        },
+        "totalPoints": {
+          "type": "integer",
+          "description": "Accumulated Tejas Points for karmic practices"
+        },
+        "completedMalas": {
+          "type": "integer",
+          "description": "Count of full 108 bead chants finished"
+        },
+        "currentBeads": {
+          "type": "integer",
+          "description": "Current active bead index (0-107)"
+        },
+        "userId": {
+          "type": "string",
+          "description": "User UID matching auth.uid"
+        }
+      },
+      "required": [
+        "streakCount",
+        "totalPoints",
+        "completedMalas",
+        "currentBeads",
+        "userId"
+      ]
+    },
+    "SadhanaItem": {
+      "title": "SadhanaItem",
+      "description": "A single spiritual practice tracked daily.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable unique practice ID"
+        },
+        "name": {
+          "type": "string",
+          "description": "The descriptive title of the sadhana drill"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Dhyana",
+            "Japa",
+            "Svadhyaya",
+            "Seva",
+            "Prarthana"
+          ],
+          "description": "The division category of of spiritual action"
+        },
+        "progress": {
+          "type": "integer",
+          "description": "Units successfully performed so far"
+        },
+        "target": {
+          "type": "integer",
+          "description": "Daily targeted quota quantity"
+        },
+        "unit": {
+          "type": "string",
+          "description": "Descriptive unit label, e.g. minutes, mantras"
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "A flag indicating current target has been fully completed"
+        },
+        "userId": {
+          "type": "string",
+          "description": "User UID matching auth.uid"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last synchronisation server timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "progress",
+        "target",
+        "unit",
+        "completed",
+        "userId"
+      ]
+    },
+    "JapaHistoryLog": {
+      "title": "JapaHistoryLog",
+      "description": "A single logged entry when completing a full 108 count Mala round.",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "description": "The friendly locale date expression"
+        },
+        "mantra": {
+          "type": "string",
+          "description": "Core mantra name chanted"
+        },
+        "rounds": {
+          "type": "integer",
+          "description": "Count of rounds checked (normally 1)"
+        },
+        "userId": {
+          "type": "string",
+          "description": "User UID matching auth.uid"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of full round completion"
+        }
+      },
+      "required": [
+        "date",
+        "mantra",
+        "rounds",
+        "userId"
+      ]
+    },
+    "SadhanaHistoryLog": {
+      "title": "SadhanaHistoryLog",
+      "description": "A single logged entry of overall daily sadhana completion percentage.",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "description": "The YYYY-MM-DD date string of the log"
+        },
+        "percentage": {
+          "type": "integer",
+          "description": "Completion rate percentage (0 to 100)"
+        },
+        "completedCount": {
+          "type": "integer",
+          "description": "How many disciplines finished"
+        },
+        "totalCount": {
+          "type": "integer",
+          "description": "Total active disciplines"
+        },
+        "userId": {
+          "type": "string",
+          "description": "User UID matching auth.uid"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Synchronisation server timestamp"
+        }
+      },
+      "required": [
+        "date",
+        "percentage",
+        "completedCount",
+        "totalCount",
+        "userId"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/info": {
+      "schema": "UserProfilePrivate",
+      "description": "Individual private authentication database node"
+    },
+    "/users/{userId}/public/stats": {
+      "schema": "UserProfilePublic",
+      "description": "Active public metrics node"
+    },
+    "/users/{userId}/sadhana/{sadhanaId}": {
+      "schema": "SadhanaItem",
+      "description": "Sub-collection tracing individual daily habits"
+    },
+    "/users/{userId}/japaHistory/{logId}": {
+      "schema": "JapaHistoryLog",
+      "description": "Sub-collection tracing historical 108 mantra cycles"
+    },
+    "/users/{userId}/sadhanaHistory/{dateStr}": {
+      "schema": "SadhanaHistoryLog",
+      "description": "Sub-collection tracing daily sadhana completion percentage logs over time"
+    }
+  }
+}

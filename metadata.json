@@ -1,0 +1,8 @@
+{
+  "name": "Remix: Sanatana Marg AI Guru",
+  "description": "An elegant spiritual companion for exploring Sanatan Dharma, Bhagavad Gita lessons, daily sadhana, Japa Mala counters, Vedic wisdom, and personalized guidance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
